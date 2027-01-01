@@ -8,3 +8,98 @@ spring:
       hibernate: 
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: false
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:razorpayDB}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:pratik290606@} #Either Env Variable or Provided value
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    hostname: localhost
+  
+  kafka: # kafka configuration for Spring Boot
+    listener:
+      ack-mode: manual # We will commit the offset manually after processing the message
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:29092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer # UUID to String (MERCHANT ID)
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer # Object to JSON
+      properties:
+        enable.idempotence: true # One request is retried automatically if it fails
+        max.in.flight.requests.per.connection: 5
+        retries: 3 #infinte retry by default, but we can set it to 3 for example as we will add it in DLQF
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: razorpay-consumer-group
+      auto-offset-reset: earliest # Goes down & when comes back process latest request
+      enable-auto-commit: false  # We will commit the offset manually after processing the message
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.example.project.RazorPay.*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: java.util.LinkedHashMap
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+vault:
+  master-key: lwzLGEbG0Dpqg4XRd4bkc98l1/TW4JGX6czGi8qbSEg=
+
+payment:
+  simulator:
+    poll-interval-ms: 5000
+    chaos-mode: NORMAL
+    method:
+      CARD:
+        min-delay-seconds: 2
+        max-delay-seconds: 6
+        success-rate: 90
+      UPI:
+        min-delay-seconds: 1
+        max-delay-seconds: 3
+        success-rate: 95
+      NETBANKING:
+        min-delay-seconds: 4
+        max-delay-seconds: 10
+        success-rate: 80
+
+jwt:
+  secret-key: cewwxomjciecm0qmwqxkqwxkwx0wqxiwccicie9ciqi9iwq9xiw9iqwdc9jcwiqx9iqw
+
+
+  logging:
+    level:
+      org:
+        springframework:
+          web: DEBUG
+          http:
+            converter:
+              json: TRACE
+
+app:
+  rate-limit:
+    method: fixed
+    use-case:
+      api-key:
+        request-per-minute: 2
+  kafka:
+    topics:
+      PAYMENT: payment.events
+      ORDER: order.events
+      SETTLEMENT: settlement.events
+      REFUND: refund.events
+  webhook:
+    delivery:
+      signature-header : "X-Razorpay-Signature"
+      redis-key: "webhook-retry"
+      poll-batch-size: 100
+
+  threads:
+    virtual:
+      enabled: true
